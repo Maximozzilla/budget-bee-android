@@ -1,0 +1,65 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NoPop BudgetBee</title>
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:system-ui,sans-serif;background:#fff8e1;color:#2b2100;padding:16px 16px 40px}h1{margin:4px 0;font-size:30px}.tag{opacity:.75;margin:0 0 14px}.hud{position:fixed;top:8px;right:10px;background:rgba(0,0,0,.55);color:#fff;padding:4px 9px;border-radius:99px;font-size:12px;z-index:9}.card{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)}label{font-size:13px;font-weight:600;display:block;margin:10px 0 4px}input,select,button{font:inherit}input,select{width:100%;padding:12px;border:1.5px solid #e5d9b0;border-radius:12px;background:#fff}button{border:0;border-radius:14px;padding:13px 16px;font-weight:700;cursor:pointer;background:#f5b301;color:#2b2100}button.ghost{background:#f3ead0}button:active{transform:scale(.98)}.row{display:flex;gap:10px}.row>*{flex:1}.big{font-size:34px;font-weight:800}.bar{height:16px;background:#f3ead0;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#f5b301;border-radius:99px;transition:width .3s}.bar.over i{background:#dc2626}.cat{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}.cat b{width:86px}.cat .bar{flex:1;height:12px}.item{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #f3ead0}.item .amt{margin-left:auto;font-weight:800}.del{background:#fee2e2;color:#b91c1c;padding:8px 11px;border-radius:10px}.muted{opacity:.65;font-size:14px}.seg{display:flex;background:#f3ead0;border-radius:14px;padding:4px}.seg button{flex:1;background:transparent}.seg button.on{background:#f5b301}.nav{display:flex;align-items:center;justify-content:space-between}.nav button{padding:9px 15px}</style></head><body>
+<div class="hud" id="hud">🐝 BudgetBee</div><h1>🐝 BudgetBee</h1><p class="tag">No ads. No popups. Just play. · AD-FREE GAMES AND APPS</p>
+<div class="card"><div class="nav"><button class="ghost" id="prev">‹</button><b id="monthLabel"></b><button class="ghost" id="next">›</button></div>
+<p class="muted" style="margin-bottom:2px">Spent this month</p><div class="big" id="spent">0</div><p id="budgetLine" class="muted"></p><div class="bar" id="budgetBar"><i style="width:0%"></i></div>
+<div class="row" style="margin-top:12px"><div><label>Monthly budget</label><input id="budget" type="number" min="0" inputmode="decimal" placeholder="e.g. 3000"></div><div><label>Currency</label><select id="currency"><option>AED</option><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option><option>₹</option><option>$</option></select></div></div></div>
+<div class="card"><h3 style="margin-top:0">Add entry</h3><div class="seg"><button id="segExp" class="on">Expense</button><button id="segInc">Income</button></div>
+<label>Amount</label><input id="amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+<label>Category</label><select id="cat"></select><label>Note (optional)</label><input id="note" placeholder="e.g. Groceries">
+<label>Date</label><input id="date" type="date"><button id="add" style="width:100%;margin-top:14px">Add entry</button><p class="muted" id="msg"></p></div>
+<div class="card"><h3 style="margin-top:0">Spending by category</h3><div id="chart"><p class="muted">No expenses this month yet.</p></div></div>
+<div class="card"><h3 style="margin-top:0">Entries</h3><div id="list"><p class="muted">Nothing here yet — add your first entry above.</p></div>
+<div class="row" style="margin-top:14px"><button id="csv">⬇ Export CSV</button><button class="ghost" id="share">Share summary</button></div></div>
+<p class="muted">Your entries stay only on this device. BudgetBee is a simple personal tracker — it does not connect to any bank and does not give financial advice.</p>
+<script>
+"use strict";
+var CATS=["Food","Transport","Home","Shopping","Bills","Health","Fun","Kids","Other"];
+function monthKey(d){return d.slice(0,7);}
+function totals(entries,month){var inc=0,exp=0;entries.forEach(function(e){if(monthKey(e.date)!==month)return;if(e.type==="income")inc+=+e.amt;else exp+=+e.amt;});return{income:inc,expense:exp,net:inc-exp};}
+function byCategory(entries,month){var m={};entries.forEach(function(e){if(monthKey(e.date)===month&&e.type!=="income")m[e.cat]=(m[e.cat]||0)+ +e.amt;});return Object.keys(m).map(function(k){return{cat:k,amt:m[k]};}).sort(function(a,b){return b.amt-a.amt;});}
+function budgetPct(spent,budget){if(!budget||budget<=0)return 0;return Math.min(100,Math.round(spent/budget*100));}
+function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function toCSV(entries){var rows=[["date","type","category","note","amount"]];entries.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(e){rows.push([e.date,e.type,e.cat,e.note,e.amt]);});return rows.map(function(r){return r.map(csvCell).join(",");}).join("\n");}
+function fmt(n,cur){return cur+" "+(+n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function shiftMonth(month,delta){var y=+month.slice(0,4),m=+month.slice(5,7)-1+delta;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+"-"+String(m+1).padStart(2,"0");}
+var PURE={totals:totals,byCategory:byCategory,budgetPct:budgetPct,toCSV:toCSV,fmt:fmt,shiftMonth:shiftMonth,CATS:CATS};
+if(typeof window!=="undefined")window.__PURE__=PURE;
+if(typeof document!=="undefined"){
+var $=function(id){return document.getElementById(id);};
+var state;try{state=JSON.parse(localStorage.getItem("budgetbee_v1"))||null;}catch(e){}
+if(!state)state={budget:0,currency:"AED",entries:[]};
+var month=new Date().toISOString().slice(0,7),type="expense";
+$("cat").innerHTML=CATS.map(function(c){return"<option>"+c+"</option>";}).join("");
+$("date").value=new Date().toISOString().slice(0,10);$("budget").value=state.budget||"";$("currency").value=state.currency;
+function save(){localStorage.setItem("budgetbee_v1",JSON.stringify(state));}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function render(){var t=totals(state.entries,month),cur=state.currency;
+ $("monthLabel").textContent=new Date(month+"-02").toLocaleDateString(undefined,{month:"long",year:"numeric"});
+ $("spent").textContent=fmt(t.expense,cur);$("hud").textContent="🐝 "+fmt(t.expense,cur);
+ var left=state.budget-t.expense;
+ $("budgetLine").textContent=state.budget>0?("of "+fmt(state.budget,cur)+" budget · "+(left>=0?fmt(left,cur)+" left":fmt(-left,cur)+" over")+" · income "+fmt(t.income,cur)):"Set a monthly budget below to track progress. Income: "+fmt(t.income,cur);
+ var bar=$("budgetBar");bar.className="bar"+(state.budget>0&&t.expense>state.budget?" over":"");bar.firstElementChild.style.width=budgetPct(t.expense,state.budget)+"%";
+ var cats=byCategory(state.entries,month),max=cats.length?cats[0].amt:1;
+ $("chart").innerHTML=cats.length?cats.map(function(c){return'<div class="cat"><b>'+esc(c.cat)+'</b><div class="bar"><i style="width:'+Math.round(c.amt/max*100)+'%"></i></div><span>'+fmt(c.amt,cur)+'</span></div>';}).join(""):'<p class="muted">No expenses this month yet.</p>';
+ var list=state.entries.filter(function(e){return monthKey(e.date)===month;}).sort(function(a,b){return a.date<b.date?1:-1;});
+ $("list").innerHTML=list.length?list.map(function(e){return'<div class="item"><div><b>'+esc(e.note||e.cat)+'</b><div class="muted">'+e.date+' · '+esc(e.cat)+'</div></div><span class="amt" style="color:'+(e.type==="income"?"#15803d":"inherit")+'">'+(e.type==="income"?"+":"−")+fmt(e.amt,cur)+'</span><button class="del" data-id="'+e.id+'">✕</button></div>';}).join(""):'<p class="muted">Nothing here yet — add your first entry above.</p>';
+ Array.prototype.forEach.call(document.querySelectorAll(".del"),function(b){b.onclick=function(){state.entries=state.entries.filter(function(e){return String(e.id)!==b.dataset.id;});save();render();};});
+}
+$("prev").onclick=function(){month=shiftMonth(month,-1);render();};$("next").onclick=function(){month=shiftMonth(month,1);render();};
+$("segExp").onclick=function(){type="expense";$("segExp").className="on";$("segInc").className="";};
+$("segInc").onclick=function(){type="income";$("segInc").className="on";$("segExp").className="";};
+$("budget").onchange=function(){state.budget=Math.max(0,+this.value||0);save();render();};
+$("currency").onchange=function(){state.currency=this.value;save();render();};
+$("add").onclick=function(){var amt=+$("amt").value;if(!(amt>0)){$("msg").textContent="Enter an amount above zero.";return;}
+ state.entries.push({id:Date.now(),date:$("date").value||new Date().toISOString().slice(0,10),cat:$("cat").value,note:$("note").value.trim(),amt:amt,type:type});
+ $("amt").value="";$("note").value="";$("msg").textContent="Added ✓";month=monthKey(state.entries[state.entries.length-1].date);save();render();};
+function b64(s){return btoa(unescape(encodeURIComponent(s)));}
+$("csv").onclick=function(){var csv=toCSV(state.entries);
+ if(window.Android&&Android.saveFile)Android.saveFile("budgetbee.csv","text/csv",b64(csv));
+ else{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="budgetbee.csv";a.click();}};
+$("share").onclick=function(){var t=totals(state.entries,month);var txt="BudgetBee "+month+": spent "+fmt(t.expense,state.currency)+", income "+fmt(t.income,state.currency)+(state.budget?" of "+fmt(state.budget,state.currency)+" budget":"");
+ if(window.Android&&Android.share)Android.share(txt);else if(navigator.share)navigator.share({text:txt});};
+render();
+}
+</script></body></html>
